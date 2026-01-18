@@ -1,0 +1,404 @@
+<!DOCTYPE html>
+<html lang="km">
+<head>
+    <meta charset="UTF-8">
+    <title>Khmer Calendar Pro</title>
+    <link rel="manifest" href="manifest.json">
+<meta name="theme-color" content="#1a73e8">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="apple-touch-icon" href="https://cdn-icons-png.flaticon.com/512/4398/4398720.png">
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+    <link href="https://fonts.googleapis.com/css2?family=Kantumruy+Pro:wght@400;700&display=swap" rel="stylesheet">
+
+    <style>
+        :root { --primary: #00C7A9; --holiday: #d93025; --sabbath: #f39c12; --bg: #f8f9fa; }
+        * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'Kantumruy Pro', sans-serif; background: var(--bg); margin: 0; padding: 10px; display: flex; flex-direction: column; align-items: center; }
+        
+        .calendar-card { width: 100%; max-width: 500px; background: #fff; border-radius: 15px; box-shadow: 0 4px 20px rgba(0,0,0,0.1); overflow: hidden; position: relative; }
+        .header { background: var(--primary); color: white; padding: 15px; text-align: center; cursor: pointer; }
+        
+        .picker-area { display: none; padding: 15px; background: #fff; border-bottom: 1px solid #ddd; text-align: center; }
+        select { padding: 10px; font-family: inherit; border-radius: 8px; margin: 5px; border: 1px solid #ccc; }
+
+        .controls { display: flex; justify-content: space-between; align-items: center; padding: 10px; background: #fff; border-bottom: 1px solid #eee; }
+        .btn { background: #f0f2f5; border: none; padding: 10px 18px; border-radius: 8px; cursor: pointer; font-family: inherit; font-weight: bold; }
+        
+        .calendar-grid { display: grid; grid-template-columns: repeat(7, 1fr); padding: 5px; }
+        .weekday { text-align: center; font-weight: bold; font-size: 0.75em; padding: 10px 0; color: #777; }
+        .day-cell { aspect-ratio: 1 / 1.2; border: 1px solid #f9f9f9; display: flex; flex-direction: column; align-items: center; justify-content: center; position: relative; cursor: pointer; }
+        .solar-num { font-size: 1.1em; font-weight: bold; }
+        .lunar-num { font-size: 0.6em; color: #666; text-align: center; line-height: 1.1; }
+        .is-holiday .solar-num, .is-sunday .solar-num { color: var(--holiday); }
+        
+        /* Sabbath Buddha Icon */
+        .sabbath-img { width: 14px; height: 14px; position: absolute; top: 4px; right: 4px; }
+        .note-dot { width: 5px; height: 5px; background: #34a853; border-radius: 50%; position: absolute; bottom: 5px; }
+        .today { background: #e8f0fe !important; border: 2px solid var(--primary); border-radius: 8px; }
+
+        /* Remarks Table */
+        .remarks-container { width: 100%; max-width: 500px; margin-top: 15px; background: #fff; border-radius: 12px; padding: 15px; box-shadow: 0 2px 10px rgba(0,0,0,0.05); }
+        .remarks-title { font-weight: bold; color: var(--holiday); border-bottom: 1px solid #eee; padding-bottom: 8px; margin-bottom: 10px; display: flex; justify-content: space-between; }
+
+        /* Modal */
+        .modal { display: none; position: fixed; z-index: 100; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); align-items: center; justify-content: center; padding: 20px; }
+        .modal-content { background: white; padding: 25px; border-radius: 20px; width: 100%; max-width: 400px; text-align: center; }
+        .pop-kh { font-size: 1.1em; line-height: 1.8; color: #333; }
+        .btn-copy { background: #34a853; color: white; width: 100%; margin-top: 15px; padding: 12px; border: none; border-radius: 8px; font-family: inherit; cursor: pointer; }
+        
+        .notif-banner { width: 100%; max-width: 500px; background: #fff3cd; padding: 10px; border-radius: 8px; margin-bottom: 10px; font-size: 0.8em; text-align: center; border: 1px solid #ffeeba; }
+
+    </style>
+</head>
+<body>
+
+<div id="notif-request" class="notif-banner">
+    ចង់ទទួលបានការជូនដំណឹងពីថ្ងៃសីល និងថ្ងៃឈប់សម្រាក? 
+    <button onclick="requestNotification()" class="btn" style="padding: 4px 10px; font-size: 0.9em; margin-left: 10px;">បើក</button>
+</div>
+
+<div class="calendar-card">
+    <div class="header" onclick="togglePicker()">
+        <div id="kh-year-info" style="font-size: 0.8em; opacity: 0.9;"></div>
+        <div id="month-label" style="font-size: 1.35em; font-weight: bold; margin-top: 3px;"></div>
+    </div>
+
+    <div id="picker" class="picker-area">
+        <select id="select-month" onchange="applyPicker()"></select>
+        <select id="select-year" onchange="applyPicker()"></select>
+    </div>
+    
+    <div class="controls">
+        <button class="btn" onclick="changeMonth(-1)">◀ មុន</button>
+        <button class="btn" onclick="goToday()">ថ្ងៃនេះ</button>
+        <button class="btn" onclick="changeMonth(1)">បន្ទាប់ ▶</button>
+    </div>
+
+    <div class="calendar-grid" id="grid">
+        <div class="weekday">អាទិត្យ</div><div class="weekday">ចន្ទ</div><div class="weekday">អង្គារ</div>
+        <div class="weekday">ពុធ</div><div class="weekday">ព្រហ</div><div class="weekday">សុក្រ</div><div class="weekday">សៅរ៍</div>
+    </div>
+</div>
+<div style="width: 100%; max-width: 500px; margin-top: 15px; display: flex; gap: 8px;">
+    <input type="date" id="jump-input" style="flex-grow: 1; padding: 10px; border-radius: 10px; border: 1px solid #ddd; font-family: inherit; outline: none; border: 2px solid #e8f0fe;">
+    <button class="btn" style="background: var(--primary); color: white; border-radius: 10px; padding: 0 20px;" onclick="executeJump()">🔍 ស្វែងរក</button>
+</div>
+<div class="remarks-container">
+    <div class="remarks-title"><span>ថ្ងៃឈប់សម្រាកប្រចាំខែ</span></div>
+    <div id="remarks-body"></div>
+    <div style="margin-top: 15px; padding-top: 10px; border-top: 1px solid #eee; text-align: center; font-size: 0.7em; color: #bbb; letter-spacing: 1px;">
+        KhmerLunarDate V 1.0 | Pay Coffee ABA: 500 008 476 | Hean Sorya
+    </div>
+</div>
+
+<div id="dayModal" class="modal" onclick="closeModal(event)">
+    <div class="modal-content" onclick="event.stopPropagation()">
+        <div id="modal-body"></div>
+        <div style="margin-top:15px; border-top:1px solid #eee; padding-top:10px; text-align: left;">
+    <label style="font-size:0.85em; font-weight:bold; color:#555; display: block; margin-bottom: 5px;">📝 កត់ត្រាផ្ទាល់ខ្លួន៖</label>
+    
+    <textarea id="user-note" rows="3" 
+        style="width: 100%; padding: 10px; border-radius: 8px; border: 1px solid #ddd; font-family: inherit; font-size: 0.9em; display: block;" 
+        placeholder="សរសេរចំណាំនៅទីនេះ..."></textarea>
+    
+    <button class="btn" style="width:100%; margin-top:8px; background:#1a73e8; color:white;" onclick="saveNote()">រក្សាទុកចំណាំ</button>
+</div>
+        <button id="copy-btn" class="btn-copy">🖨️ ចម្លងអត្ថបទ (Copy)</button>
+        <button class="btn" style="margin-top: 10px; width: 100%;" onclick="closeModal(null)">បិទ</button>
+    </div>
+</div>
+
+<script>
+let currentViewDate = new Date();
+let currentFullKhText = "";
+let selectedDateKey = "";
+/* --- LUNAR ENGINE --- */
+const CYCLE_START = 1999;
+const CYCLE = ['M','N','V','M','N','N','M','V','M','N','N','M','N','V','M','N','M','N','V','M','N','N','M','N','V','M','N','M','N','V','M','N','N','M','V','M','N','N'];
+function GetYearType(y){ let i=(y-CYCLE_START)%38; if(i<0)i+=38; return CYCLE[i]==='M'?'ATHIKMEAS':CYCLE[i]==='V'?'ATHIKVIRAK':'NORMAL'; }
+function GetTotalMonths(y){ return GetYearType(y)==="ATHIKMEAS"?13:12; }
+function GetMonthLength(y,m){
+    const base=[29,30,29,30,29,30,29,30,29,30,29,30];
+    const t=GetYearType(y);
+    if(t==="ATHIKVIRAK" && m===6) return 30;
+    if(t==="ATHIKMEAS"){ if(m===8) return 30; return base[m>8?m-1:m]; }
+    return base[m];
+}
+const ANCHOR = new Date(2026,0,13); const ANCHOR_DAY = 25; const ANCHOR_MONTH = 1; const ANCHOR_YEAR = 2026;
+function KhmerLunarRaw(d){
+    let days=Math.floor((d-ANCHOR)/86400000);
+    let day=ANCHOR_DAY+days, m=ANCHOR_MONTH, y=ANCHOR_YEAR;
+    while(day>GetMonthLength(y,m)){ day-=GetMonthLength(y,m); m++; if(m>=GetTotalMonths(y)){m=0;y++;} }
+    while(day<=0){ m--; if(m<0){y--;m=GetTotalMonths(y)-1;} day+=GetMonthLength(y,m); }
+    return{day,month:m,year:y};
+}
+
+/* --- HELPERS --- */
+function KNum(n){ return (""+n).split("").map(x=>String.fromCharCode(6112+Number(x))).join(""); }
+function KMonth(m,y){
+    const N=["មិគសិរ","បុស្ស","មាឃ","ផល្គុន","ចេត្រ","ពិសាខ","ជេស្ឋ","អាសាឍ","ស្រាពណ៍","ភទ្របទ","អស្សុជ","កត្តិក"];
+    const A=["មិគសិរ","បុស្ស","មាឃ","ផល្គុន","ចេត្រ","ពិសាខ","ជេស្ឋ","បឋមសាឍ","ទុតិយាសាឍ","ស្រាពណ៍","ភទ្របទ","អស្សុជ","កត្តិក"];
+    return GetYearType(y)==="ATHIKMEAS"?A[m]:N[m];
+}
+function KMonthSolar(m){ return ["មករា","កុម្ភៈ","មីនា","មេសា","ឧសភា","មិថុនា","កក្កដា","សីហា","កញ្ញា","តុលា","វិច្ឆិកា","ធ្នូ"][m]; }
+function KDay(i){return["អាទិត្យ","ចន្ទ","អង្គារ","ពុធ","ព្រហស្បតិ៍","សុក្រ","សៅរ៍"][i];}
+function KAnimal(y){ return ["កុរ","ជូត","ឆ្លូវ","ខាល","ថោះ","រោង","ម្សាញ់","មមី","មមែ","វក","រកា","ច"][(y+9)%12]; }
+function KSak(y){ return ["សំរឹទ្ធិស័ក","ឯកស័ក","ទោស័ក","ត្រីស័ក","ចត្វាស័ក","បញ្ចស័ក","ឆស័ក","សប្តស័ក","អដ្ឋស័ក","នព្វស័ក"][(y-638)%10]; }
+
+/* --- CORE FUNCTIONS --- */
+function initSelectors(){
+    const sm = document.getElementById("select-month");
+    const sy = document.getElementById("select-year");
+    for(let i=0; i<12; i++) sm.innerHTML += `<option value="${i}">${KMonthSolar(i)}</option>`;
+    for(let i=1950; i<=2070; i++) sy.innerHTML += `<option value="${i}">${KNum(i)}</option>`;
+}
+
+function renderCalendar(){
+    const grid = document.getElementById("grid");
+    const monthLabel = document.getElementById("month-label");
+    const yearInfoLabel = document.getElementById("kh-year-info");
+    const remarksBody = document.getElementById("remarks-body");
+    
+    const headers = grid.querySelectorAll('.weekday');
+    grid.innerHTML = "";
+    headers.forEach(h => grid.appendChild(h));
+
+    const year = currentViewDate.getFullYear();
+    const month = currentViewDate.getMonth();
+    const firstDay = new Date(year, month, 1).getDay();
+    const daysInMonth = new Date(year, month + 1, 0).getDate();
+    const firstDayLunar = KhmerLunarRaw(new Date(year, month, 1));
+    const lastDayLunar = KhmerLunarRaw(new Date(year, month, daysInMonth));
+    
+    let lunarRange = "";
+    if (firstDayLunar.month === lastDayLunar.month) {
+        lunarRange = KMonth(firstDayLunar.month, firstDayLunar.year);
+    } else {
+        lunarRange = KMonth(firstDayLunar.month, firstDayLunar.year) + "-" + KMonth(lastDayLunar.month, lastDayLunar.year);
+    }
+
+    // ប្រើ innerHTML ដើម្បីឱ្យវាស្គាល់ Tag <span>
+    monthLabel.innerHTML = `
+        ${KMonthSolar(month)} ${KNum(year)} 
+        <span style="font-size: 0.55em; font-weight: normal; opacity: 0.9; margin-left: 10px; border-left: 1px solid rgba(255,255,255,0.4); padding-left: 10px;">
+            ${lunarRange}
+        </span>
+    `;
+    // ------------------------------------------------------
+    for(let i=0; i<firstDay; i++) grid.appendChild(document.createElement("div")).className="day-cell";
+
+    let monthHolidays = [];
+
+    for(let d=1; d<=daysInMonth; d++){
+        const dateObj = new Date(year, month, d);
+        const lunar = KhmerLunarRaw(dateObj);
+        const cell = document.createElement("div");
+        cell.className = "day-cell";
+        const dateKey = `${year}-${month+1}-${d}`;
+        if(dateObj.toDateString() === new Date().toDateString()) cell.classList.add("today");
+        if(dateObj.getDay() === 0) cell.classList.add("is-sunday");
+
+        let hols = [];
+        addHolidays(hols, d, month + 1, lunar.day, lunar.month, lunar.year);
+        if(hols.length) {
+            cell.classList.add("is-holiday");
+            monthHolidays.push({ date: d, name: hols.join(" / ") });
+        }
+
+        const isSabbath = [8, 15, 23, GetMonthLength(lunar.year, lunar.month)].includes(lunar.day);
+        const phase = lunar.day <= 15 ? "កើត" : "រោច";
+        const dNum = lunar.day <= 15 ? lunar.day : lunar.day - 15;
+
+        cell.innerHTML = `
+    <span class="solar-num">${KNum(d)}</span>
+    <span class="lunar-num">${KNum(dNum)}${phase}<br>${KMonth(lunar.month, lunar.year)}</span>
+    ${isSabbath ? '<img src="https://cdn-icons-png.flaticon.com/256/8716/8716693.png" class="sabbath-img">' : ''}
+    ${localStorage.getItem(dateKey) ? '<div class="note-dot"></div>' : ''}
+`;
+        
+        cell.onclick = () => showPopup(dateObj, lunar, hols);
+        grid.appendChild(cell);
+
+        if(d===15){
+            let effY = (month < 3 || (month===3 && d<14)) ? year-1 : year;
+            yearInfoLabel.innerText = `ឆ្នាំ${KAnimal(effY)} ${KSak(effY)} ព.ស ${KNum(year + (month < 4 ? 543 : 544))}`;
+        }
+    }
+    remarksBody.innerHTML = monthHolidays.length ? monthHolidays.map(h => `<div style="font-size:0.85em; margin-bottom:5px;"><b>ថ្ងៃទី ${KNum(h.date)}:</b> ${h.name}</div>`).join("") : "មិនមានថ្ងៃឈប់សម្រាក";
+    checkUpcomingHolidays();
+}
+
+function showPopup(d, l, hols) {
+    const dName = KDay(d.getDay());
+    const phase = l.day <= 15 ? "កើត" : "រោច";
+    const dNum = l.day <= 15 ? l.day : l.day - 15;
+    const year = d.getFullYear();
+    const month = d.getMonth();
+    const day = d.getDate();
+    const effY = (month < 3 || (month === 3 && day < 14)) ? year - 1 : year;
+    const beY = year + (month < 4 ? 543 : 544);
+
+    // កំណត់ Key សម្រាប់រក្សាទុក Note
+    selectedDateKey = `${year}-${month+1}-${day}`;
+
+    // --- ១. គណនាឆ្នាំសត្វប្រចាំថ្ងៃ (Daily Animal) ---
+    const animals = ["🐖កុរ", "🐀ជូត", "🐂ឆ្លូវ", "🐅ខាល", "🐇ថោះ", "🐉រោង", "🐍ម្សាញ់", "🐎មមី", "🐐មមែ", "🐒វក", "🐓រកា", "🐕ច"];
+    const baseDate = new Date(2026, 0, 1);
+    const diffDays = Math.floor((d - baseDate) / 86400000);
+    let animalIdx = diffDays % 12;
+    if (animalIdx < 0) animalIdx += 12; 
+    
+    const dailyAnimal = animals[animalIdx];
+    const conflictAnimal = animals[(animalIdx + 6) % 12];
+
+    // --- ២. គណនាតារានិករ (Zodiac) ---
+    const zodiacs = [
+        { n: "មកររាសី​ ឬពពែ", e: "♑Capricorn", m: 1, d: 20 }, { n: "កុម្ភរាសី ឬក្អម", e: "♒Aquarius", m: 2, d: 19 },
+        { n: "មីនរាសី​ ឬត្រី", e: "♓Pisces", m: 3, d: 20 }, { n: "មេសរាសី ឬចៀម", e: "♈Aries", m: 4, d: 20 },
+        { n: "ឧសភរាសី ឬគោ", e: "♉Taurus", m: 5, d: 21 }, { n: "មិថុនរាសី មនុស្ស", e: "♊Gemini", m: 6, d: 21 },
+        { n: "កក្កដរាសី​ ឬក្តាម", e: "♋Cancer", m: 7, d: 23 }, { n: "សិង្ហរាសី​ ឬតោ", e: "♌Leo", m: 8, d: 23 },
+        { n: "កញ្ញារាសី ឬស្រ្តី", e: "♍Virgo", m: 9, d: 23 }, { n: "តុលរាសី ឬជញ្ជីង", e: "♎Libra", m: 10, d: 23 },
+        { n: "វិច្ឆិករាសី ឬខ្យាដំរី", e: "♏Scorpio", m: 11, d: 22 }, { n: "ធ្នូរាសី ឬធ្នូ", e: "♐Sagittarius", m: 12, d: 21 }
+    ];
+    let zodiac = zodiacs.find(z => (month + 1 < z.m) || (month + 1 === z.m && day <= z.d)) || zodiacs[0];
+
+    // --- ៣. ពណ៌នាំលាភ ---
+    const luckyColors = ["ក្រហម", "លឿងទុំ", "ស្វាយ", "បៃតង", "លឿងខ្ចី", "ស/ខៀវស្រស់", "ខ្មៅ/ក្រហម"];
+    const luckyColor = luckyColors[d.getDay()];
+
+    // អត្ថបទសម្រាប់ Copy
+    currentFullKhText = `ថ្ងៃ${dName} ${KNum(dNum)}${phase} ខែ${KMonth(l.month, l.year)} ឆ្នាំ${KAnimal(effY)} ${KSak(effY)} ព.ស ${KNum(beY)}\n` +
+                        `ត្រូវនឹងថ្ងៃទី${KNum(day)} ខែ${KMonthSolar(month)} ឆ្នាំ${KNum(year)}\n` +
+                        `តារានិករ៖ ${zodiac.n} (${zodiac.e})\n` +
+                        `ថ្ងៃសត្វ៖ ${dailyAnimal} ឆុងនឹង ${conflictAnimal}`;
+
+    let html = `
+        <div style="text-align: left; line-height: 1.5;">
+            <div style="font-weight: bold; font-size: 1.1em; color: #1a73e8; margin-bottom: 2px;">
+                ថ្ងៃ${dName} ${KNum(dNum)}${phase} ខែ${KMonth(l.month, l.year)}
+            </div>
+            <div style="font-weight: bold; font-size: 1em; color: #333; margin-bottom: 8px;">
+                ឆ្នាំ${KAnimal(effY)} ${KSak(effY)} ពុទ្ធសករាជ ${KNum(beY)}
+            </div>
+            <div style="font-size: 0.9em; color: #666; margin-bottom: 10px; border-bottom: 1px solid #eee; padding-bottom: 8px;">
+                ថ្ងៃទី${KNum(day)} ខែ${KMonthSolar(month)} ឆ្នាំ${KNum(year)} | ${zodiac.n} (${zodiac.e})
+            </div>
+            <div style="background: #fdfefe; border: 1px solid #e1e4e8; border-radius: 10px; padding: 12px; margin-bottom: 12px; box-shadow: inset 0 0 10px rgba(0,0,0,0.02);">
+                <div style="font-size: 0.85em; font-weight: bold; color: #2c3e50; margin-bottom: 8px; border-bottom: 1px dashed #ccc; padding-bottom: 5px;">☯️ ក្បួនហុងស៊ុយប្រចាំថ្ងៃ</div>
+                <div style="font-size: 0.9em; color: #333; margin-bottom: 5px;">• ថ្ងៃសត្វ៖ <span style="font-weight:bold; color:#1a73e8;">${dailyAnimal}</span> (ឆុងនឹង <span style="color:#d93025;">${conflictAnimal}</span>)</div>
+                <div style="font-size: 0.9em; color: #333; margin-bottom: 5px;">• ពណ៌នាំលាភ៖ <span style="font-weight:bold; color:#27ae60;">${luckyColor}</span></div>
+                <div style="font-size: 0.9em; color: #333;">• រាសី៖ <span style="font-weight:bold; color:#f39c12;">${["ខ្ពស់ត្រដែត", "ល្អបង្គួរ", "មធ្យម", "ល្អបង្គួរ", "ខ្ពស់ត្រដែត", "ឡើងខ្ពស់", "មធ្យម"][d.getDay()]}</span></div>
+            </div>
+    `;
+
+    const isSabbath = [8, 15, 23, GetMonthLength(l.year, l.month)].includes(l.day);
+    if (isSabbath) {
+        html += `<div style="color: #d4a017; font-weight: bold; font-size: 0.9em; display: flex; align-items: center; margin-bottom: 5px;"><img src="https://cdn-icons-png.flaticon.com/512/3174/3174974.png" style="width:16px; margin-right:8px;"> ថ្ងៃសីល (Sabbath Day)</div>`;
+    }
+    if (hols.length > 0) {
+        html += `<div style="color: #d93025; font-weight: bold; font-size: 0.9em; display: flex; align-items: center;"><img src="https://cdn-icons-png.flaticon.com/128/3226/3226225.png" style="width:16px; margin-right:8px;"> ${hols.join(" / ")}</div>`;
+    }
+
+    html += `</div>`;
+    document.getElementById("modal-body").innerHTML = html; // បន្ថែមជួរនេះដើម្បីបង្ហាញ HTML
+    document.getElementById("user-note").value = localStorage.getItem(selectedDateKey) || "";
+    document.getElementById("dayModal").style.display = "flex";
+}
+function saveNote() {
+    const txt = document.getElementById("user-note").value;
+    if(txt.trim()) localStorage.setItem(selectedDateKey, txt);
+    else localStorage.removeItem(selectedDateKey);
+    renderCalendar();
+    closeModal(null);
+}
+document.getElementById("copy-btn").onclick = function() {
+    navigator.clipboard.writeText(currentFullKhText).then(() => {
+        const oldTxt = this.innerText;
+        this.innerText = "✅ បានចម្លងរួចរាល់!";
+        setTimeout(() => this.innerText = oldTxt, 2000);
+    });
+};
+
+/* --- NOTIFICATION LOGIC --- */
+function requestNotification() {
+    Notification.requestPermission().then(permission => {
+        if (permission === "granted") document.getElementById("notif-request").style.display = "none";
+    });
+}
+
+function checkUpcomingHolidays() {
+    if (Notification.permission !== "granted") return;
+    
+    let tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+    let l = KhmerLunarRaw(tomorrow);
+    let hols = [];
+    addHolidays(hols, tomorrow.getDate(), tomorrow.getMonth()+1, l.day, l.month, l.year);
+    const isSabbath = [8, 15, 23, GetMonthLength(l.year, l.month)].includes(l.day);
+
+    if (hols.length > 0) {
+        new Notification("រំលឹក៖ ថ្ងៃឈប់សម្រាកនៅថ្ងៃស្អែក", { body: `ស្អែកគឺជាថ្ងៃ ${hols[0]}`, icon: "https://cdn-icons-png.flaticon.com/512/4398/4398720.png" });
+    } else if (isSabbath) {
+        new Notification("រំលឹក៖ ថ្ងៃស្អែកជាថ្ងៃសីល", { body: "សូមរៀបចំខ្លួនសម្រាប់ថ្ងៃសីលនៅថ្ងៃស្អែក។", icon: "https://cdn-icons-png.flaticon.com/256/8716/8716693.png" });
+    }
+}
+
+function addHolidays(a,d,m, ld, lm, ly){
+    if(m==1&&d==1) a.push("ទិវាចូលឆ្នាំសកល (New Year's Day)");
+    if(m==1&&d==7) a.push("ទិវា​ជ័យជម្នះ​លើ​របប​ប្រល័យ​ពូជ​សាសន៍ (Victory Day)");
+    if(m==3&&d==8) a.push("ទិវាអន្តរជាតិនារី (International Women's Day)");
+    if(m==4&&d>=14&&d<=16) a.push("ពិធី​បុណ្យ​ចូល​ឆ្នាំ​ថ្មី ប្រពៃណី​ជាតិ (Khmer New Year)");
+    if(m==5&&d==1) a.push("ទិវាពលកម្មអន្តរជាតិ (International Labour Day)");
+    if(m==5&&d==14) a.push("ព្រះ​រាជ​ពិធី​បុណ្យ​ចម្រើន​ព្រះ​ជន្ម ព្រះ​ករុណា​ព្រះ​បាទ​សម្តេច ព្រះ​បរម​នាថ នរោត្តម សីហមុនី (King's Birthday)");
+    if(m==6&&d==18) a.push("ព្រះ​រាជ​ពិធី​បុណ្យ​ចម្រើន​ព្រះ​ជន្ម ព្រះ​វររាជ​មាតា​ជាតិ​ខ្មែរ នរោត្តម មុនិនាថ សីហនុ (Queen Mother's Birthday)");
+    if(m==9&&d==24) a.push("ទិវាប្រកាសរដ្ឋធម្មនុញ្ញ (Constitution Day)");
+    if(m==10&&d==15) a.push("ទិវា​ប្រារព្ធ​ពិធី​គោរព​ព្រះវិញ្ញាណក្ខន្ធ ព្រះបរមរតនកោដ្ឋ ព្រះករុណា​ព្រះបាទ​សម្តេច​ព្រះ នរោត្តម សីហនុ (CCommemoration Day of King's Father, Norodom Sihanouk)");
+    if(m==10&&d==29) a.push("ព្រះ​រាជ​ពិធី​គ្រង​ព្រះ​បរម​រាជ​សម្បត្តិ​របស់ ព្រះ​ករុណា ព្រះ​បាទ​សម្តេច​ព្រះ​បរមនាថ នរោត្តម សីហមុនី (King's Coronation Day, Norodom Sihamoni)");
+    if(m==11&&d==9) a.push("ពិធីបុណ្យឯករាជ្យជាតិ (Independence Day)");
+    if(m==12&&d==29) a.push("ទិវាសន្តិភាពនៅកម្ពុជា (Cambodia Peace Day)");
+    
+    const leap=GetYearType(ly)==="ATHIKMEAS";
+    const phut=leap?10:9; const aso=leap?11:10; const kad=leap?12:11;
+    if(lm===phut && ld>=GetMonthLength(ly,lm)-1) a.push("ពិធីបុណ្យភ្ជុំបិណ្ឌ (Pchum Ben Day)");
+    if(lm===aso && ld===1) a.push("ពិធីបុណ្យភ្ជុំបិណ្ឌ (Pchum Ben Day)");
+    if(lm===kad && [14,15,16].includes(ld)) a.push("ពិធីបុណ្យអុំទូក (Water Festival)");
+    if(lm===5 && ld===15) a.push("ពិធីបុណ្យវិសាខបូជា (Visak Bochea)");
+    if(lm===5 && ld===19) a.push("ពិធីបុណ្យច្រត់ព្រះនង្គ័ល (Royal Plowing Ceremony)");
+}
+
+function changeMonth(s){ currentViewDate.setMonth(currentViewDate.getMonth()+s); hidePicker(); renderCalendar(); }
+function goToday(){ currentViewDate = new Date(); renderCalendar(); }
+function togglePicker(){ const p = document.getElementById("picker"); p.style.display = p.style.display === "block" ? "none" : "block"; }
+function applyPicker(){ currentViewDate.setFullYear(document.getElementById("select-year").value); currentViewDate.setMonth(document.getElementById("select-month").value); hidePicker(); renderCalendar(); }
+function hidePicker() {document.getElementById("picker").style.display = "none";}
+function closeModal(e){ if(!e || e.target.className === "modal") document.getElementById("dayModal").style.display="none"; }
+
+if (Notification.permission === "granted") document.getElementById("notif-request").style.display = "none";
+initSelectors();
+renderCalendar();
+function executeJump() {
+    const dateVal = document.getElementById("jump-input").value;
+    if (dateVal) {
+        const targetDate = new Date(dateVal);
+        
+        // ប្ដូរខែ និងឆ្នាំដែលកំពុងមើល
+        currentViewDate = targetDate;
+        
+        // បង្ហាញប្រតិទិនថ្មី
+        renderCalendar();
+        
+        // បើក Pop-up បង្ហាញព័ត៌មានថ្ងៃដែលបានជ្រើសរើសភ្លាមៗ
+        const lunar = KhmerLunarRaw(targetDate);
+        let hols = [];
+        addHolidays(hols, targetDate.getDate(), targetDate.getMonth() + 1, lunar.day, lunar.month, lunar.year);
+        showPopup(targetDate, lunar, hols);
+        
+        // លាក់ Picker ប្រសិនបើវាបើក
+        hidePicker();
+    } else {
+        alert("សូមជ្រើសរើសថ្ងៃខែឆ្នាំជាមុនសិន!");
+    }
+}
+</script>
+</body>
+</html>

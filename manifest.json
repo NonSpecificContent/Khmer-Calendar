@@ -1,0 +1,17 @@
+{
+  "short_name": "ប្រតិទិនខ្មែរ",
+  "name": "Khmer Calendar Pro",
+  "icons": [
+    {
+      "src": "https://cdn-icons-png.flaticon.com/512/4398/4398720.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ],
+  "start_url": "index.html",
+  "background_color": "#1a73e8",
+  "theme_color": "#1a73e8",
+  "display": "standalone",
+  "orientation": "portrait"
+}
